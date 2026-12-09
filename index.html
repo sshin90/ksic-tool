@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업종코드 ↔ 산업분류코드 변환기</title>
+<meta name="description" content="국세청 업종코드(6자리)와 한국표준산업분류(KSIC 11차, 5자리)를 양방향으로 조회·일괄 변환하는 무료 웹/오프라인 도구">
+<meta property="og:title" content="업종코드 ↔ 산업분류코드 변환기">
+<meta property="og:description" content="국세청 업종코드(6자리) ↔ 한국표준산업분류 KSIC 11차(5자리) 양방향 조회 및 엑셀 일괄 변환">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231668d6'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-size='26' font-weight='700'%3EKS%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel-2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaed; --muted:#9aa3af; --accent:#4f9cf9; --accent-2:#7ee0b8;
+    --warn:#f0b86e;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f5f6f8; --panel:#fff; --panel-2:#f0f2f5; --line:#dfe3ea;
+           --text:#1a1d23; --muted:#5b6472; --accent:#1668d6; --accent-2:#0f7a58;
+           --warn:#8a5a00; }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    line-height:1.55; font-size:15px;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:28px 20px 64px}
+  header h1{font-size:21px; margin:0 0 6px; letter-spacing:-.2px}
+  header p{margin:0; color:var(--muted); font-size:13.5px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:18px}
+  label{display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px}
+  .searchrow{display:flex; gap:10px; flex-wrap:wrap}
+  input[type=search], textarea, select{
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+    border-radius:9px; padding:11px 13px; font:inherit; font-size:15px;
+  }
+  input[type=search]{flex:1 1 320px; min-width:240px}
+  input[type=search]:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  button{
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+    border-radius:9px; padding:10px 14px; font:inherit; font-size:14px; cursor:pointer;
+  }
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+  .hint{font-size:12.5px; color:var(--muted); margin-top:10px}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
+  .chip{font-size:12.5px; padding:6px 10px; border-radius:999px; border:1px solid var(--line);
+        background:var(--panel-2); color:var(--muted); cursor:pointer}
+  .chip:hover{color:var(--text); border-color:var(--accent)}
+  .status{margin:18px 2px 8px; font-size:13px; color:var(--muted); display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .badge{display:inline-block; font-size:11.5px; padding:2px 8px; border-radius:999px;
+         border:1px solid var(--line); background:var(--panel-2); color:var(--muted)}
+  table{width:100%; border-collapse:collapse; font-size:13.5px}
+  th,td{text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:12.5px; white-space:nowrap}
+  tbody tr:hover{background:var(--panel-2)}
+  code{font-family:"Cascadia Mono",Consolas,monospace; font-size:13px}
+  .code-nts{color:var(--warn); font-weight:700}
+  .code-ksic{color:var(--accent-2); font-weight:700}
+  .sub{color:var(--muted); font-size:12.5px; display:block}
+  .empty{color:var(--muted); padding:22px 4px; font-size:14px}
+  .tabs{display:flex; gap:6px; margin-bottom:14px}
+  .tab{padding:8px 13px; border-radius:9px 9px 0 0; border:1px solid transparent; background:none;
+       color:var(--muted); cursor:pointer; font-size:14px}
+  .tab[aria-selected=true]{background:var(--panel-2); color:var(--text); border-color:var(--line); border-bottom-color:var(--panel-2)}
+  .note{margin-top:18px; font-size:12.5px; color:var(--muted)}
+  .note strong{color:var(--text)}
+  .note ul{margin:8px 0 0; padding-left:18px}
+  .note li{margin-bottom:4px}
+  .batchout{white-space:pre-wrap; font-family:"Cascadia Mono",Consolas,monospace; font-size:12.5px;
+            background:var(--panel-2); border:1px solid var(--line); border-radius:9px; padding:12px;
+            max-height:340px; overflow:auto; margin-top:12px}
+  .kbd{font-size:12px; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px;
+       padding:1px 5px; color:var(--muted); background:var(--panel-2)}
+  [hidden]{display:none !important}
+  @media (max-width:640px){ th:nth-child(3),td:nth-child(3){display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>업종코드 ↔ 산업분류코드 변환기</h1>
+    <p>국세청 업종코드(6자리, 2023년 귀속) ↔ 한국표준산업분류 KSIC 11차(5자리) 양방향 조회 · 별도 서버 없이 브라우저에서 바로 동작</p>
+  </header>
+
+  <section class="card" aria-labelledby="q-label">
+    <div class="tabs" role="tablist" aria-label="조회 방식">
+      <button class="tab" role="tab" id="tab-one" aria-selected="true" aria-controls="panel-one">단건 조회</button>
+      <button class="tab" role="tab" id="tab-batch" aria-selected="false" aria-controls="panel-batch">일괄 조회</button>
+    </div>
+
+    <div id="panel-one" role="tabpanel" aria-labelledby="tab-one">
+      <label id="q-label" for="q">업종명 · 국세청 업종코드(6자리) · KSIC 코드(5자리) 중 아무거나 입력</label>
+      <div class="searchrow">
+        <input type="search" id="q" placeholder="예: 컴퓨터프로그래밍, 621000, 62010" autocomplete="off" spellcheck="false">
+        <select id="dae" aria-label="국세청 대분류로 좁히기">
+          <option value="">대분류 전체</option>
+        </select>
+        <button id="clear" type="button">초기화</button>
+      </div>
+      <div class="chips" id="chips" aria-label="예시 검색어"></div>
+      <p class="hint">숫자만 입력하면 코드 접두어로 찾습니다(예: <code>62</code> → 62로 시작하는 업종코드 전부). 여러 단어는 띄어쓰기로 AND 조건입니다.</p>
+    </div>
+
+    <div id="panel-batch" role="tabpanel" aria-labelledby="tab-batch" hidden>
+      <label for="batch">업종명, 국세청 업종코드(6자리), 또는 KSIC(5자리)를 한 줄에 하나씩 붙여넣으세요</label>
+      <textarea id="batch" rows="6" style="width:100%" placeholder="예)
+컴퓨터프로그래밍서비스업
+경비용역업
+커피전문점(테이크아웃)
+722005
+자동차부품 제조"></textarea>
+      <div class="searchrow" style="margin-top:10px">
+        <button class="primary" id="runBatch" type="button">일괄 변환</button>
+        <button id="copyBatch" type="button">엑셀 붙여넣기 복사</button>
+        <button id="downloadBatch" type="button">CSV 저장</button>
+        <span class="hint" style="margin:0">복사는 탭 구분(TSV)이라 엑셀 Ctrl+V 시 열이 바로 나뉘며, CSV 저장은 UTF-8 BOM 파일입니다.</span>
+      </div>
+      <div class="batchout" id="batchOut" hidden></div>
+    </div>
+  </section>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <section id="results" aria-label="조회 결과"></section>
+
+  <div class="note">
+    <strong>읽는 법</strong>
+    <ul>
+      <li><b class="code-nts">6자리</b> = 국세청 업종코드. 홈택스 &gt; My홈택스 &gt; 사업자등록사항 상세보기에서 확인. 사업자등록증에는 코드가 아니라 업종명만 인쇄됩니다.</li>
+      <li><b class="code-ksic">5자리</b> = 통계청 한국표준산업분류(KSIC) 세세분류. 각종 지원사업·통계·공장등록에서 쓰는 코드.</li>
+      <li>두 코드는 1:1이 아닙니다. 업종코드 하나가 여러 KSIC로, KSIC 하나가 여러 업종코드로 연결됩니다(연계표 <b id="stat-rows">-</b>행 / 업종코드 <b id="stat-nts">-</b>개 / KSIC <b id="stat-ksic">-</b>개).</li>
+      <li>사업자등록증의 <b>업태</b>(제조·서비스·도소매 등)는 코드 체계가 아니라 사람이 읽는 구분이라 자동 변환 대상이 아닙니다. 변환은 반드시 <b>업종</b>을 기준으로 하세요.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="data/nts_ksic.js"></script>
+<script>
+(function(){
+  "use strict";
+  var ROWS = window.NTS_KSIC || [];
+  var $ = function(id){ return document.getElementById(id); };
+  var qEl = $("q"), daeEl = $("dae"), statusEl = $("status"), resultsEl = $("results");
+
+  // 대분류 select 채우기
+  var daeSet = [];
+  ROWS.forEach(function(r){ if (r.dae && daeSet.indexOf(r.dae) < 0) daeSet.push(r.dae); });
+  daeSet.sort();
+  daeSet.forEach(function(d){
+    var o = document.createElement("option");
+    o.value = d; o.textContent = d;
+    daeEl.appendChild(o);
+  });
+
+  // 통계 표시
+  (function(){
+    var nts = {}, ks = {};
+    ROWS.forEach(function(r){ if (r.nts) nts[r.nts] = 1; if (r.ksic) ks[r.ksic] = 1; });
+    $("stat-rows").textContent = ROWS.length.toLocaleString();
+    $("stat-nts").textContent = Object.keys(nts).length.toLocaleString();
+    $("stat-ksic").textContent = Object.keys(ks).length.toLocaleString();
+  })();
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function norm(s){
+    return String(s == null ? "" : s).toLowerCase().replace(/\s+/g, "");
+  }
+
+  function tokens(s){
+    return s.trim().split(/\s+/).filter(Boolean).map(norm);
+  }
+
+  function haystack(r){
+    return norm([r.item, r.k_item, r.jung, r.k_jung, r.so, r.k_so,
+                 r.se, r.k_se, r.dae, r.k_dae, r.desc].join(" "));
+  }
+
+  function searchOne(raw){
+    var query = raw.trim();
+    if (!query) return { rows: [], label: "" };
+    var dae = daeEl.value;
+    var base = dae ? ROWS.filter(function(r){ return r.dae === dae; }) : ROWS;
+
+    if (/^[0-9]+$/.test(query)) {
+      var code = query;
+      var hit = base.filter(function(r){
+        return (r.nts && (r.nts.indexOf(code) === 0 || (code.length > 6 && r.nts === code))) ||
+               (r.ksic && r.ksic.indexOf(code) === 0);
+      });
+      return { rows: hit, label: "코드 검색 · " + code };
+    }
+
+    var tk = tokens(query);
+    // 정확히 일치하는 업종명을 먼저, 그 다음 부분 일치
+    var exact = base.filter(function(r){
+      var it = norm(r.item), kit = norm(r.k_item);
+      return tk.every(function(t){
+        return it === t || kit === t || (r.nts && r.nts === t) || (r.ksic && r.ksic === t);
+      });
+    });
+    var hit2 = base.filter(function(r){
+      var h = haystack(r);
+      return tk.every(function(t){ return h.indexOf(t) >= 0; });
+    });
+    var seen = {};
+    var out = exact.concat(hit2).filter(function(r){
+      var k = (r.nts || "") + "|" + (r.ksic || "");
+      if (seen[k]) return false;
+      seen[k] = 1; return true;
+    });
+    return { rows: out, label: "이름 검색 · " + query };
+  }
+
+  function detailRow(r, i){
+    var ntsCell = r.nts
+      ? '<code class="code-nts">' + esc(r.nts) + '</code>'
+      : '<span class="badge">대응 없음</span>';
+    var itemCell = r.item
+      ? esc(r.item) + '<span class="sub">' + esc(r.dae) + ' › ' + esc(r.jung) + '</span>'
+      : '<span class="sub">해당 국세청 업종코드 없음</span>';
+    var ksicCell = r.ksic
+      ? '<code class="code-ksic">' + esc(r.ksic) + '</code>' +
+        (r.partial ? ' <span class="badge" title="원본 연계표에서 부분 대응(+)으로 표기된 코드">부분</span>' : '')
+      : '<span class="badge">대응 없음</span>';
+    var kItemCell = (r.k_item ? esc(r.k_item) : '<span class="sub">해당 KSIC 없음</span>') +
+      (r.k_dae ? '<span class="sub">' + esc(r.k_dae) + ' › ' + esc(r.k_jung) + '</span>' : '') +
+      (r.desc ? '<span class="sub">비고: ' + esc(r.desc) + '</span>' : '');
+    return '<tr><td>' + ntsCell + '</td><td>' + itemCell + '</td><td>' + ksicCell + '</td><td>' + kItemCell + '</td></tr>';
+  }
+
+  function render(rows, label){
+    if (!rows.length) {
+      statusEl.innerHTML = '<span class="badge">결과 없음</span> ' +
+        '<span>다른 키워드로 시도해 보세요. 업종명 일부만 넣어도 됩니다.</span>';
+      resultsEl.innerHTML = '<p class="empty">일치하는 업종이 없습니다.</p>';
+      return;
+    }
+    statusEl.innerHTML = '<span class="badge">' + esc(label) + '</span>' +
+      '<span>' + rows.length.toLocaleString() + '건</span>';
+
+    // 업종코드별 그룹핑
+    var groups = {}, order = [];
+    rows.forEach(function(r){
+      var gk = r.nts || ("KSIC:" + r.ksic);
+      if (!groups[gk]) { groups[gk] = []; order.push(gk); }
+      groups[gk].push(r);
+    });
+    var totalGroups = order.length;
+    if (order.length > 60) order = order.slice(0, 60);
+
+    var html = '<div class="card"><table><caption class="hint" style="text-align:left;margin-bottom:8px">' +
+      '국세청 업종코드 6자리 ↔ KSIC 5자리</caption><thead><tr>' +
+      '<th scope="col">업종코드</th><th scope="col">업종명(사업자등록증)</th>' +
+      '<th scope="col">KSIC</th><th scope="col">표준산업분류명</th></tr></thead><tbody>';
+    order.forEach(function(gk){
+      groups[gk].forEach(function(r, i){
+        html += detailRow(r, i);
+      });
+    });
+    html += '</tbody></table>';
+    if (order.length < totalGroups) {
+      html += '<p class="hint">결과가 많아 업종코드 60개까지만 표시했습니다. 검색어를 좁혀 주세요.</p>';
+    }
+    html += '</div>';
+    resultsEl.innerHTML = html;
+  }
+
+  function run(){
+    var query = qEl.value.trim();
+    if (!query) {
+      statusEl.innerHTML = '<span class="badge">대기</span><span>검색어를 입력하거나 아래 예시를 눌러 보세요.</span>';
+      resultsEl.innerHTML = "";
+      return;
+    }
+    var res = searchOne(qEl.value);
+    if (!res.rows.length && !/^[0-9]+$/.test(query)) {
+      var cands = candidates(query, 5);
+      if (cands.length) {
+        statusEl.innerHTML = '<span class="badge">결과 없음</span><span>정확히 일치하는 업종이 없어 비슷한 업종을 보여드립니다. 연계표 밖의 코드가 없으면 아래에서 골라 주세요.</span>';
+        render(cands, "비슷한 업종 후보");
+        return;
+      }
+      statusEl.innerHTML = '<span class="badge">결과 없음</span><span>다른 키워드로 시도해 보세요. 업종명 일부만 넣어도 됩니다.</span>';
+      resultsEl.innerHTML = '<p class="empty">일치하는 업종이 없습니다.</p>';
+      return;
+    }
+    render(res.rows, res.label);
+  }
+
+  var EXAMPLES = ["컴퓨터프로그래밍", "커피", "경비", "621000", "62010", "자동차부품"];
+  var chips = $("chips");
+  EXAMPLES.forEach(function(ex){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = ex;
+    b.addEventListener("click", function(){ qEl.value = ex; run(); qEl.focus(); });
+    chips.appendChild(b);
+  });
+
+  // 일괄 조회
+  // 최장 공통 부분문자열 길이 / 검색어 길이
+  function lcsRatio(t, b){
+    var best = 0, prev = new Array(b.length + 1).fill(0);
+    for (var i = 1; i <= t.length; i++){
+      var cur = new Array(b.length + 1).fill(0);
+      for (var j = 1; j <= b.length; j++){
+        if (t.charAt(i - 1) === b.charAt(j - 1)){
+          cur[j] = prev[j - 1] + 1;
+          if (cur[j] > best) best = cur[j];
+        }
+      }
+      prev = cur;
+    }
+    return t.length ? best / t.length : 0;
+  }
+
+  function bigrams(s){
+    var out = {};
+    for (var i = 0; i < s.length - 1; i++) out[s.substr(i, 2)] = 1;
+    return out;
+  }
+
+  function dice(a, b){
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    var A = bigrams(a), B = bigrams(b), ka = Object.keys(A), kb = Object.keys(B), hit = 0;
+    kb.forEach(function(k){ if (A[k]) hit++; });
+    return (2 * hit) / (ka.length + kb.length);
+  }
+
+  // 검색어의 두 글자 조합이 업종명에 얼마나 들어 있는지
+  function coverage(t, b){
+    var T = Object.keys(bigrams(t));
+    if (!T.length) return b.indexOf(t) >= 0 ? 1 : 0;
+    var B = bigrams(b), hit = 0;
+    T.forEach(function(k){ if (B[k]) hit++; });
+    return hit / T.length;
+  }
+
+  function scoreRow(r, t){
+    var it = norm(r.item), kit = norm(r.k_item);
+    if (it === t || kit === t) return 1.2;
+    var cov = Math.max(coverage(t, it), coverage(t, kit));
+    var dc = Math.max(dice(t, it), dice(t, kit));
+    var lc = Math.max(lcsRatio(t, it), lcsRatio(t, kit));
+    var s = cov * 0.55 + dc * 0.25 + lc * 0.2;
+    if (it.indexOf(t) >= 0 || kit.indexOf(t) >= 0) s += 0.25;
+    // 검색어 앞부분이 업종명 앞부분과 같으면 가점 (경비용역 → 경비 및 경호 …)
+    if (t.length >= 2 && (it.indexOf(t.slice(0, 2)) === 0 || kit.indexOf(t.slice(0, 2)) === 0)) s += 0.1;
+    return s;
+  }
+
+  function candidates(name, limit){
+    var t = norm(name);
+    if (!t) return [];
+    var scored = [];
+    ROWS.forEach(function(r){
+      var s = scoreRow(r, t);
+      if (s >= 0.25) scored.push({ r: r, s: s, d: Math.abs(norm(r.item).length - t.length) });
+    });
+    scored.sort(function(a, b){ return b.s - a.s || a.d - b.d; });
+    return scored.slice(0, limit || 3).map(function(x){ return x.r; });
+  }
+
+  function bestMatch(name){
+    var c = candidates(name, 1);
+    return c.length ? c[0] : null;
+  }
+
+  // 이름이 사실상 확정인지 (완전 일치, 또는 3글자 이상 포함 관계)
+  function isSure(r, t){
+    if (!t) return false;
+    var it = norm(r.item), kit = norm(r.k_item);
+    if (it === t || kit === t) return true;
+    if (t.length >= 3 && ((it && it.indexOf(t) >= 0) || (kit && kit.indexOf(t) >= 0))) return true;
+    if ((it && it.length >= 3 && t.indexOf(it) >= 0) || (kit && kit.length >= 3 && t.indexOf(kit) >= 0)) return true;
+    return false;
+  }
+
+  function batchMatch(line){
+    var raw = line.trim();
+    if (/^[0-9]+$/.test(raw)) {
+      var exactCode = ROWS.filter(function(r){ return r.nts === raw || r.ksic === raw; });
+      var hits = exactCode.length ? exactCode : ROWS.filter(function(r){
+        return (r.nts && r.nts.indexOf(raw) === 0) || (r.ksic && r.ksic.indexOf(raw) === 0);
+      });
+      if (!hits.length) return { row: null, conf: "X", multi: 0 };
+      return { row: hits[0], conf: exactCode.length ? "O" : "후보", multi: hits.length };
+    }
+    var t = norm(raw);
+    var scored = [];
+    ROWS.forEach(function(r){
+      var s = scoreRow(r, t);
+      if (s >= 0.25) scored.push({ r: r, s: s, d: Math.abs(norm(r.item).length - t.length) });
+    });
+    scored.sort(function(a, b){ return b.s - a.s || a.d - b.d; });
+    if (!scored.length) return { row: null, conf: "X", multi: 0 };
+    var top = scored[0];
+    var topScore = top.s;
+    var multi = scored.filter(function(x){ return Math.abs(x.s - topScore) < 1e-6 || isSure(x.r, t); }).length;
+    return { row: top.r, conf: isSure(top.r, t) ? "O" : "후보", multi: multi };
+  }
+
+  // ---- CSV / TSV ----
+  function csvCell(v){
+    var s = String(v == null ? "" : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function tsvCell(v){
+    return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ");
+  }
+  function toCSV(rows){
+    return rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+  }
+  function toTSV(rows){
+    return rows.map(function(r){ return r.map(tsvCell).join("\t"); }).join("\r\n");
+  }
+
+  function runBatch(){
+    var lines = $("batch").value.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    var out = $("batchOut");
+    if (!lines.length) { out.hidden = false; out.textContent = "입력이 없습니다."; return; }
+    var rows = [["입력", "업종코드", "업종명", "KSIC", "표준산업분류명", "부분대응", "비고", "매칭", "동일·유사건수"]];
+    var txt = [];
+    lines.forEach(function(line){
+      var res = batchMatch(line);
+      var m = res.row;
+      if (!m) {
+        rows.push([line, "", "(미매칭)", "", "", "", "", "X", "0"]);
+        txt.push("✕ " + line + " → 미매칭");
+        return;
+      }
+      var partLabel = m.partial ? "부분(+)" : "";
+      var multiLabel = res.multi > 1 ? (res.multi + "건") : "1건";
+      rows.push([line, m.nts, m.item, m.ksic, m.k_item, partLabel, m.desc || "", res.conf, multiLabel]);
+      var extra = [];
+      if (m.partial) extra.push("부분");
+      if (m.desc) extra.push("비고: " + m.desc);
+      if (res.multi > 1) extra.push("복수 매핑 " + res.multi + "건 — 확인 필요");
+      if (res.conf !== "O" && res.multi <= 1) extra.push("후보 — 원문 확인 필요");
+      txt.push((res.conf === "O" ? "✓ " : "? ") + line + " → " + (m.nts || "없음") + " / " + (m.ksic || "없음") +
+               "  " + (m.k_item || m.item) + (extra.length ? "   (" + extra.join(", ") + ")" : ""));
+    });
+    out.hidden = false;
+    out.textContent = txt.join("\n");
+    out.dataset.csv = toCSV(rows);
+    out.dataset.tsv = toTSV(rows);
+  }
+
+  function currentExport(kind){
+    var out = $("batchOut");
+    if (!out.dataset.csv) { runBatch(); }
+    return out.dataset[kind] || "";
+  }
+
+  $("runBatch").addEventListener("click", runBatch);
+
+  $("copyBatch").addEventListener("click", function(){
+    var data = currentExport("tsv");
+    if (!data) return;
+    navigator.clipboard.writeText(data).then(function(){
+      var b = $("copyBatch"); var old = b.textContent;
+      b.textContent = "복사됨"; setTimeout(function(){ b.textContent = old; }, 1200);
+    }).catch(function(){
+      var b = $("copyBatch"); var old = b.textContent;
+      b.textContent = "복사 실패 (CSV 저장 이용)"; setTimeout(function(){ b.textContent = old; }, 1800);
+    });
+  });
+
+  $("downloadBatch").addEventListener("click", function(){
+    var data = currentExport("csv");
+    if (!data) return;
+    var blob = new Blob(["\ufeff" + data], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "업종코드_변환결과.csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
+  // 탭
+  var tabOne = $("tab-one"), tabBatch = $("tab-batch");
+  function selectTab(which){
+    var one = which === "one";
+    tabOne.setAttribute("aria-selected", String(one));
+    tabBatch.setAttribute("aria-selected", String(!one));
+    $("panel-one").hidden = !one;
+    $("panel-batch").hidden = one;
+    if (one) { run(); } else { statusEl.innerHTML = ""; resultsEl.innerHTML = ""; }
+    (one ? qEl : $("batch")).focus();
+  }
+  tabOne.addEventListener("click", function(){ selectTab("one"); });
+  tabBatch.addEventListener("click", function(){ selectTab("batch"); });
+
+  qEl.addEventListener("input", function(){
+    run();
+    try {
+      var u = new URL(window.location.href);
+      var v = qEl.value.trim();
+      if (v) u.searchParams.set("q", v); else u.searchParams.delete("q");
+      window.history.replaceState(null, "", u.toString());
+    } catch (e) {}
+  });
+  daeEl.addEventListener("change", run);
+  $("clear").addEventListener("click", function(){
+    qEl.value = ""; daeEl.value = ""; resultsEl.innerHTML = ""; run();
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.delete("q");
+      window.history.replaceState(null, "", u.toString());
+    } catch (e) {}
+    qEl.focus();
+  });
+
+  try {
+    var initQ = new URLSearchParams(window.location.search).get("q");
+    if (initQ) qEl.value = initQ;
+  } catch (e) {}
+  run();
+})();
+</script>
+</body>
+</html>
