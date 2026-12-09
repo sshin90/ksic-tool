@@ -10,15 +10,22 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231668d6'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-size='26' font-weight='700'%3EKS%3C/text%3E%3C/svg%3E">
 <style>
-  :root{
+  :root, :root[data-theme="dark"]{
     --bg:#0f1115; --panel:#171a21; --panel-2:#1e222b; --line:#2a2f3a;
     --text:#e8eaed; --muted:#9aa3af; --accent:#4f9cf9; --accent-2:#7ee0b8;
     --warn:#f0b86e;
   }
   @media (prefers-color-scheme: light){
-    :root{ --bg:#f5f6f8; --panel:#fff; --panel-2:#f0f2f5; --line:#dfe3ea;
-           --text:#1a1d23; --muted:#5b6472; --accent:#1668d6; --accent-2:#0f7a58;
-           --warn:#8a5a00; }
+    :root:not([data-theme="dark"]){
+      --bg:#f5f6f8; --panel:#fff; --panel-2:#f0f2f5; --line:#dfe3ea;
+      --text:#1a1d23; --muted:#5b6472; --accent:#1668d6; --accent-2:#0f7a58;
+      --warn:#8a5a00;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f6f8; --panel:#fff; --panel-2:#f0f2f5; --line:#dfe3ea;
+    --text:#1a1d23; --muted:#5b6472; --accent:#1668d6; --accent-2:#0f7a58;
+    --warn:#8a5a00;
   }
   *{box-sizing:border-box}
   body{
@@ -27,8 +34,10 @@
     line-height:1.55; font-size:15px;
   }
   .wrap{max-width:1080px; margin:0 auto; padding:28px 20px 64px}
+  header{display:flex; justify-content:space-between; align-items:flex-start; gap:12px}
   header h1{font-size:21px; margin:0 0 6px; letter-spacing:-.2px}
   header p{margin:0; color:var(--muted); font-size:13.5px}
+  .theme-btn{white-space:nowrap; font-size:13px; padding:7px 12px}
   .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:18px}
   label{display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px}
   .searchrow{display:flex; gap:10px; flex-wrap:wrap}
@@ -83,8 +92,11 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>업종코드 ↔ 산업분류코드 변환기</h1>
-    <p>국세청 업종코드(6자리, 2023년 귀속) ↔ 한국표준산업분류 KSIC 11차(5자리) 양방향 조회 · 별도 서버 없이 브라우저에서 바로 동작</p>
+    <div>
+      <h1>업종코드 ↔ 산업분류코드 변환기</h1>
+      <p>국세청 업종코드(6자리, 2023년 귀속) ↔ 한국표준산업분류 KSIC 11차(5자리) 양방향 조회 · 별도 서버 없이 브라우저에서 바로 동작</p>
+    </div>
+    <button id="themeToggle" type="button" class="theme-btn" aria-label="라이트/다크 테마 전환">테마 전환</button>
   </header>
 
   <section class="card" aria-labelledby="q-label">
@@ -502,7 +514,32 @@
   tabBatch.addEventListener("click", function(){ selectTab("batch"); });
 
   qEl.addEventListener("input", function(){
-    run();
+    // 테마 전환
+  (function(){
+    var root = document.documentElement;
+    var btn = $("themeToggle");
+    function currentTheme(){
+      var attr = root.getAttribute("data-theme");
+      if (attr === "light" || attr === "dark") return attr;
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    function applyTheme(t, save){
+      if (t) root.setAttribute("data-theme", t);
+      var cur = currentTheme();
+      btn.textContent = cur === "light" ? "다크 모드" : "라이트 모드";
+      if (save) { try { localStorage.setItem("ksic-theme", t); } catch (e) {} }
+    }
+    try {
+      var saved = localStorage.getItem("ksic-theme");
+      if (saved === "light" || saved === "dark") applyTheme(saved, false);
+      else applyTheme(null, false);
+    } catch (e) { applyTheme(null, false); }
+    btn.addEventListener("click", function(){
+      applyTheme(currentTheme() === "light" ? "dark" : "light", true);
+    });
+  })();
+
+  run();
     try {
       var u = new URL(window.location.href);
       var v = qEl.value.trim();
@@ -525,6 +562,31 @@
     var initQ = new URLSearchParams(window.location.search).get("q");
     if (initQ) qEl.value = initQ;
   } catch (e) {}
+  // 테마 전환
+  (function(){
+    var root = document.documentElement;
+    var btn = $("themeToggle");
+    function currentTheme(){
+      var attr = root.getAttribute("data-theme");
+      if (attr === "light" || attr === "dark") return attr;
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    function applyTheme(t, save){
+      if (t) root.setAttribute("data-theme", t);
+      var cur = currentTheme();
+      btn.textContent = cur === "light" ? "다크 모드" : "라이트 모드";
+      if (save) { try { localStorage.setItem("ksic-theme", t); } catch (e) {} }
+    }
+    try {
+      var saved = localStorage.getItem("ksic-theme");
+      if (saved === "light" || saved === "dark") applyTheme(saved, false);
+      else applyTheme(null, false);
+    } catch (e) { applyTheme(null, false); }
+    btn.addEventListener("click", function(){
+      applyTheme(currentTheme() === "light" ? "dark" : "light", true);
+    });
+  })();
+
   run();
 })();
 </script>
